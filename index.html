@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ManoMitra — Integrated Psychological Support (Prototype)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .chart-card { width:100%; max-width:900px; }
+    
+    .sidebar { background: linear-gradient(180deg, #0f172a, #0b1220); color: #e6eef8 }
+    .channel { padding: 8px 12px; border-radius:8px; cursor:pointer }
+    .channel:hover { background: rgba(255,255,255,0.03) }
+    .peer { display:flex; gap:8px; align-items:center; padding:8px }
+    .status-dot { width:10px; height:10px; border-radius:50% }
+    
+    ::-webkit-scrollbar { height:8px; width:8px }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius:99px }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-gray-50 to-white text-gray-800">
+  <div id="app" class="min-h-screen flex">
+
+    
+    <aside class="w-20 lg:w-64 sidebar p-4 flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center font-bold">MM</div>
+        <div class="hidden lg:block">
+          <div class="text-sm font-semibold">ManoMitra</div>
+          <div class="text-xs text-indigo-200">Student Care</div>
+        </div>
+      </div>
+
+      <nav class="flex-1">
+        <div class="mt-4 text-xs text-indigo-200 ml-1">Channels</div>
+        <div class="mt-2 space-y-2">
+          <div class="channel bg-indigo-600/20 text-indigo-100"># general</div>
+          <div class="channel"># wellbeing</div>
+          <div class="channel"># help-now</div>
+          <div class="channel"># mindfulness</div>
+        </div>
+
+        <div class="mt-6 text-xs text-indigo-200 ml-1">Peers</div>
+        <div id="peerList" class="mt-2 space-y-1 overflow-y-auto max-h-40">
+          
+        </div>
+      </nav>
+
+      <div class="mt-auto text-xs text-indigo-100">
+        <div class="mb-2">Status</div>
+        <div class="flex gap-2">
+          <button id="openLoginBtn" class="bg-indigo-500 px-3 py-1 rounded text-white text-sm">Login</button>
+          <button id="openProfileBtn" class="border border-indigo-200 px-3 py-1 rounded text-sm hidden lg:block">Profile</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 p-6">
+
+      
+      <div id="flowContainer" class="max-w-6xl mx-auto bg-white rounded-2xl shadow p-6 space-y-6">
+        <div class="flex items-center justify-between">
+          <h1 class="text-2xl font-bold">ManoMitra — Student Wellbeing</h1>
+          <div class="flex gap-3 items-center">
+            <select id="langSelect" class="border rounded px-2 py-1 text-sm">
+              <option value="en">English</option>
+              <option value="hi">हिंदी</option>
+              <option value="es">Español</option>
+            </select>
+            <div id="userBadge" class="text-sm text-gray-500">Not signed in</div>
+          </div>
+        </div>
+
+        
+        <div id="stepLogin" class="space-y-4">
+          <h2 class="text-lg font-semibold">Sign in to continue</h2>
+          <form id="loginForm" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input id="email" type="email" placeholder="you@example.com" required class="border rounded px-3 py-2" />
+            <input id="password" type="password" placeholder="Password" required class="border rounded px-3 py-2" />
+            <button type="submit" class="col-span-1 md:col-span-2 bg-indigo-600 text-white px-4 py-2 rounded">Sign in</button>
+          </form>
+        </div>
+
+        <div id="stepQuestionnaire" class="hidden space-y-4">
+          <h2 class="text-lg font-semibold">Quick Check-in (2 mins)</h2>
+          <p class="text-sm text-gray-500">Answer a short questionnaire to personalise the experience.</p>
+          <form id="qForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="text-sm">Right now, I feel</label>
+              <select id="q_mood" class="mt-1 border rounded px-3 py-2">
+                <option value="neutral">Neutral</option>
+                <option value="happy">Happy</option>
+                <option value="sad">Sad</option>
+                <option value="anxious">Anxious</option>
+                <option value="stressed">Stressed</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-sm">Sleep last night (hours)</label>
+              <input id="q_sleep" type="number" min="0" max="24" value="7" class="mt-1 border rounded px-3 py-2" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-sm">Anything happened recently?</label>
+              <textarea id="q_change" rows="2" class="mt-1 border rounded px-3 py-2" placeholder="e.g., exams, family issues"></textarea>
+            </div>
+            <div class="md:col-span-2 flex justify-end">
+              <button id="qNext" class="bg-green-600 text-white px-4 py-2 rounded">Continue</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="stepWatch" class="hidden space-y-4">
+          <h2 class="text-lg font-semibold">Smartwatch Data Integration</h2>
+          <p class="text-sm text-gray-500">Connect a smartwatch (simulated here) to provide heart-rate & stress signals.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="p-4 border rounded">
+              <div class="text-sm text-gray-500">Heart Rate</div>
+              <div id="hrVal" class="text-2xl font-bold">— bpm</div>
+            </div>
+            <div class="p-4 border rounded">
+              <div class="text-sm text-gray-500">Steps Today</div>
+              <div id="stepsVal" class="text-2xl font-bold">—</div>
+            </div>
+            <div class="p-4 border rounded">
+              <div class="text-sm text-gray-500">Stress Index (sim)</div>
+              <div id="stressIndex" class="text-2xl font-bold">—</div>
+            </div>
+          </div>
+          <div class="flex gap-2 justify-end">
+            <button id="startWatchSim" class="bg-indigo-600 text-white px-4 py-2 rounded">Start Simulation</button>
+            <button id="watchNext" class="bg-gray-200 px-4 py-2 rounded">Skip</button>
+          </div>
+        </div>
+
+        <div id="stepCamera" class="hidden space-y-4">
+          <h2 class="text-lg font-semibold">Facial Snapshot & Mood</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <video id="camera" class="w-full rounded bg-black" autoplay playsinline muted style="height:260px;"></video>
+              <div class="flex gap-2 mt-2">
+                <button id="snapBtn" class="bg-yellow-500 text-white px-3 py-1 rounded">Capture</button>
+                <button id="stopCam" class="bg-gray-200 px-3 py-1 rounded">Stop</button>
+                <div id="faceResult" class="ml-auto text-sm text-gray-600">Detected mood: —</div>
+              </div>
+            </div>
+            <div>
+              <canvas id="faceCanvas" class="w-full rounded bg-gray-100" style="height:260px;"></canvas>
+              <p class="text-xs text-gray-500 mt-2">This is a prototype. For production, integrate a vetted face/mood model and obtain explicit consent.</p>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button id="camNext" class="bg-indigo-600 text-white px-4 py-2 rounded">Continue</button>
+          </div>
+        </div>
+
+        <div id="stepPeer" class="hidden space-y-4">
+          <h2 class="text-lg font-semibold">Peer Support & Groups</h2>
+          <p class="text-sm text-gray-500">Join a peer group for real-time chat and support. Click a peer to start a private conversation.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 border rounded">
+              <h4 class="font-semibold">Available Groups</h4>
+              <div class="mt-2 space-y-2">
+                <div class="p-2 rounded border cursor-pointer" data-group="mindfulness">Mindfulness</div>
+                <div class="p-2 rounded border cursor-pointer" data-group="study-breaks">Study Breaks</div>
+                <div class="p-2 rounded border cursor-pointer" data-group="late-night">Late-night Chat</div>
+              </div>
+            </div>
+            <div class="p-4 border rounded md:col-span-2">
+              <h4 class="font-semibold">Chat Window</h4>
+              <div id="groupChatWindow" class="h-48 overflow-y-auto mt-2 p-2 bg-gray-50 rounded"></div>
+              <form id="groupChatForm" class="mt-2 flex gap-2">
+                <input id="groupChatInput" class="flex-1 border rounded px-3 py-2" placeholder="Say something supportive..." />
+                <button class="bg-indigo-600 text-white px-3 py-2 rounded">Send</button>
+              </form>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button id="finishFlow" class="bg-green-600 text-white px-4 py-2 rounded">Finish & View Dashboard</button>
+          </div>
+        </div>
+
+        <!-- Dashboard (final) -->
+        <div id="dashboardPanel" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-semibold">Your Dashboard</h2>
+              <div class="text-sm text-gray-500" id="dashboardGreeting">Welcome back</div>
+            </div>
+            <div class="flex gap-3 items-center">
+              <div class="text-sm text-gray-500">Last sync: <span id="lastSync">—</span></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="p-4 rounded-lg bg-gradient-to-r from-white to-gray-50 shadow">
+              <h4 class="font-semibold">Current Stress Level</h4>
+              <div class="text-3xl font-bold mt-3" id="currentStressVal">—</div>
+              <div class="mt-3 text-sm text-gray-600" id="stressAdvice">—</div>
+              <div class="mt-3 space-y-2">
+                <button id="relaxBtn" class="w-full bg-indigo-600 text-white py-2 rounded">Relaxation Resources</button>
+                <button id="connectPeerBtn" class="w-full bg-gray-200 py-2 rounded">Open Peer Chat</button>
+                <button id="alertBtn" class="w-full bg-red-600 text-white py-2 rounded hidden">Send Alert</button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 p-4 rounded-lg shadow bg-white">
+              <div class="flex items-center justify-between">
+                <h4 class="font-semibold">Mood & Health Trends</h4>
+                <div class="text-sm text-gray-500">Recent</div>
+              </div>
+              <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <canvas id="moodChart"></canvas>
+                <canvas id="stressChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-lg bg-white shadow">
+            <h4 class="font-semibold">Alerts & History</h4>
+            <div id="alertLog" class="mt-2 text-sm text-gray-700"></div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <template id="peerTpl"> 
+    <div class="peer">
+      <div class="w-8 h-8 bg-indigo-400 rounded-full flex items-center justify-center text-white font-semibold">AA</div>
+      <div class="flex-1">
+        <div class="text-sm font-medium">__NAME__</div>
+        <div class="text-xs text-gray-300">__ROLE__</div>
+      </div>
+      <div class="status-dot" style="background:__COLOR__"></div>
+    </div>
+  </template>
+
+  <script>
+    
+    const translations = { en:{}, hi:{}, es:{} };
+    
+    const state = { user:null, moods:[], watchInterval:null, peers:[], alerts:[] };
+
+    
+    function $(id){ return document.getElementById(id); }
+    function save(){ localStorage.setItem('mm_state_v2', JSON.stringify(state)); }
+    function load(){ const s = localStorage.getItem('mm_state_v2'); if(s) Object.assign(state, JSON.parse(s)); }
+
+    
+    const samplePeers = [ {name:'Aisha', role:'Peer Mentor', color:'#34d399'}, {name:'Rohit', role:'Study Buddy', color:'#60a5fa'}, {name:'Neha', role:'Counselor', color:'#f97316'},{name: 'aditya', role:'chief wardon', color:'#f97316'} ];
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      
+      const peerList = $('peerList'); samplePeers.forEach(p=>{ const tpl = document.getElementById('peerTpl').innerHTML.replace('__NAME__',p.name).replace('__ROLE__',p.role).replace('__COLOR__',p.color); const div = document.createElement('div'); div.innerHTML = tpl; peerList.appendChild(div.firstElementChild); });
+
+  
+      $('loginForm').addEventListener('submit', e=>{ e.preventDefault(); const email = $('email').value.trim(); if(!email) return; state.user = {email, name: email.split('@')[0]}; $('userBadge').textContent = state.user.name; $('stepLogin').classList.add('hidden'); $('stepQuestionnaire').classList.remove('hidden'); save(); });
+
+      
+      $('qNext').addEventListener('click', e=>{ e.preventDefault(); const mood = $('q_mood').value; const sleep = +$('q_sleep').value; const change = $('q_change').value; const entry={ts:Date.now(), mood, sleep, change, source:'onboard'}; state.moods.push(entry); save(); // move to watch
+        $('stepQuestionnaire').classList.add('hidden'); $('stepWatch').classList.remove('hidden'); });
+
+      
+      let simRunning=false; $('startWatchSim').addEventListener('click', ()=>{
+        if(simRunning){ clearInterval(state.watchInterval); state.watchInterval=null; simRunning=false; $('startWatchSim').textContent='Start Simulation'; return; }
+        simRunning=true; $('startWatchSim').textContent='Stop Simulation'; state.watchInterval = setInterval(()=>{
+          const hr = 60 + Math.round(Math.random()*60);
+          const steps = Math.round(Math.random()*10000);
+          const stress = Math.round(Math.random()*100);
+          $('hrVal').textContent = hr + ' bpm'; $('stepsVal').textContent = steps; $('stressIndex').textContent = stress;
+          const entry = {ts:Date.now(), hr, steps, stress, source:'watch'}; state.moods.push(entry); save(); updateDashboardPreview(); }, 2000);
+      });
+      $('watchNext').addEventListener('click', ()=>{ // proceed to camera
+        if(state.watchInterval){ clearInterval(state.watchInterval); state.watchInterval=null; }
+        $('stepWatch').classList.add('hidden'); $('stepCamera').classList.remove('hidden');
+        startCamera(); });
+
+      
+      let stream=null;
+      async function startCamera(){ try{ stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false}); $('camera').srcObject = stream; }catch(e){ console.warn('camera denied',e); }
+      }
+      $('stopCam').addEventListener('click', ()=>{ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $('camera').srcObject=null; } });
+      $('snapBtn').addEventListener('click', ()=>{ if(!stream){ alert('Start camera first'); return; } const c = $('faceCanvas'); const ctx = c.getContext('2d'); c.width = c.clientWidth; c.height = c.clientHeight; ctx.drawImage($('camera'),0,0,c.width,c.height); const data = ctx.getImageData(0,0,c.width,c.height).data; let total=0; for(let i=0;i<data.length;i+=4) total+=(data[i]+data[i+1]+data[i+2])/3; const avg = total/(data.length/4); let mood='neutral'; if(avg>160) mood='happy'; else if(avg<80) mood='sad'; else mood='neutral'; $('faceResult').textContent = 'Detected mood: '+mood; state.moods.push({ts:Date.now(), faceMood:mood, source:'camera'}); save(); updateDashboardPreview(); });
+      $('camNext').addEventListener('click', ()=>{ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $('camera').srcObject=null; } $('stepCamera').classList.add('hidden'); $('stepPeer').classList.remove('hidden'); });
+
+      
+      document.querySelectorAll('[data-group]').forEach(el=> el.addEventListener('click', ()=>{ const g = el.getAttribute('data-group'); $('groupChatWindow').innerHTML += `<div class="text-sm text-gray-700">[${g}] You joined the group.</div>`; $('groupChatWindow').scrollTop = $('groupChatWindow').scrollHeight; }));
+      $('groupChatForm').addEventListener('submit', e=>{ e.preventDefault(); const txt = $('groupChatInput').value.trim(); if(!txt) return; $('groupChatWindow').innerHTML += `<div class="text-sm">You: ${escapeHtml(txt)}</div>`; $('groupChatInput').value=''; $('groupChatWindow').scrollTop = $('groupChatWindow').scrollHeight; });
+
+      
+      $('finishFlow').addEventListener('click', ()=>{ $('stepPeer').classList.add('hidden'); $('dashboardPanel').classList.remove('hidden'); renderDashboard(); });
+
+      
+      $('relaxBtn').addEventListener('click', ()=>{ showRelaxationResources(); });
+      $('connectPeerBtn').addEventListener('click', ()=>{ // open peer area in sidebar by focusing
+        alert('Open peer chat on the left sidebar.'); });
+      $('alertBtn').addEventListener('click', ()=>{ sendAlert(); });
+
+      load(); updatePeerList(); setupCharts(); updateDashboardPreview(); renderAlerts();
+    });
+
+    function updatePeerList(){ const container = $('peerList'); container.innerHTML=''; (state.peers.length?state.peers:[]).forEach(p=>{}); // keep as is
+      samplePeers.forEach(p=>{ const tpl = document.getElementById('peerTpl').innerHTML.replace('__NAME__',p.name).replace('__ROLE__',p.role).replace('__COLOR__',p.color); const div = document.createElement('div'); div.innerHTML = tpl; container.appendChild(div.firstElementChild); }); }
+
+    // Dashboard logic: compute stress from latest watch entries or derive from moods
+    function computeCurrentStress(){ // prefer last watch stress
+      const watch = state.moods.slice().reverse().find(x=> x.source==='watch' && typeof x.stress!=='undefined');
+      if(watch) return Math.round(watch.stress/10); // normalize to 0-10
+      const face = state.moods.slice().reverse().find(x=> x.source==='camera' && x.faceMood); if(face){ if(face.faceMood==='happy') return 2; if(face.faceMood==='neutral') return 5; return 8; }
+      // otherwise a default mild stress
+      return 4;
+    }
+
+    function renderDashboard(){ $('dashboardGreeting').textContent = `Hello, ${state.user?.name ?? 'Student'}`; $('lastSync').textContent = new Date().toLocaleString(); const stress = computeCurrentStress(); $('currentStressVal').textContent = stress + '/10'; const advice = $('stressAdvice'); const alertBtn = $('alertBtn'); if(stress<4){ advice.textContent = 'Low stress — try short relaxation sessions (breathing, 5-min video).'; alertBtn.classList.add('hidden'); } else if(stress<7){ advice.textContent = 'Moderate stress — consider peer support or short breaks.'; alertBtn.classList.add('hidden'); } else { advice.textContent = 'High stress — recommended to alert parents/administration and seek counselor.'; alertBtn.classList.remove('hidden'); }
+      // charts
+      redrawCharts(); renderAlerts(); }
+
+    function updateDashboardPreview(){ const stress = computeCurrentStress(); $('currentStressVal') && ($('currentStressVal').textContent = stress + '/10'); // live preview
+    }
+
+    // Relaxation resources
+    function showRelaxationResources(){ const modal = document.createElement('div'); modal.className='fixed inset-0 flex items-center justify-center bg-black/40'; modal.innerHTML = `<div class="bg-white rounded-lg p-6 w-11/12 max-w-2xl">
+        <h3 class="text-lg font-semibold">Relaxation Resources</h3>
+        <p class="text-sm text-gray-600 mt-2">Here are short guided activities based on your stress level.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+          <a href="#" class="p-3 border rounded">5-min Breathing Video</a>
+          <a href="#" class="p-3 border rounded">Guided Yoga (10 min)</a>
+          <a href="#" class="p-3 border rounded">Progressive Muscle Relaxation</a>
+        </div>
+        <div class="mt-4 text-right"><button id="closeModal" class="px-4 py-2 bg-indigo-600 text-white rounded">Close</button></div>
+      </div>`;
+      document.body.appendChild(modal); modal.querySelector('#closeModal').addEventListener('click', ()=> modal.remove()); }
+
+    // Alerts
+    function sendAlert(){ const alertObj = {ts:Date.now(), to:['parent','admin'], message:'High stress detected — auto-alert from ManoMitra (prototype)'}; state.alerts.push(alertObj); save(); renderAlerts(); alert('Alert sent (simulated) to parents/administration.'); }
+    function renderAlerts(){ const out = $('alertLog'); out.innerHTML = ''; state.alerts.slice().reverse().forEach(a=>{ out.innerHTML += `<div class="p-2 border-b">${new Date(a.ts).toLocaleString()} — ${escapeHtml(a.message)}</div>`; }); }
+
+    // --- Charts setup ---
+    let moodChart=null, stressChart=null;
+    function setupCharts(){ const mc = document.getElementById('moodChart').getContext('2d'); moodChart = new Chart(mc, {type:'line', data:{labels:[], datasets:[{label:'Stress (norm)', data:[], tension:0.3, fill:true}, {label:'Heart Rate', data:[], tension:0.3, yAxisID:'hr'}]}, options:{responsive:true, scales:{y:{beginAtZero:true}, hr:{position:'right', beginAtZero:true}}}});
+      const sc = document.getElementById('stressChart').getContext('2d'); stressChart = new Chart(sc, {type:'bar', data:{labels:[], datasets:[{label:'Entries', data:[]}]}, options:{responsive:true}});
+      redrawCharts(); }
+    function redrawCharts(){ if(!moodChart) return; const items = state.moods.filter(x=> x.ts).slice(-30); const labels = items.map(i=> new Date(i.ts).toLocaleTimeString()); moodChart.data.labels = labels; moodChart.data.datasets[0].data = items.map(x=> (x.stress? x.stress/10 : (x.faceMood? (x.faceMood==='happy'?2: x.faceMood==='neutral'?5:8) : 5))); moodChart.data.datasets[1].data = items.map(x=> x.hr ?? null); moodChart.update(); stressChart.data.labels = labels; stressChart.data.datasets[0].data = items.map((x,i)=> i+1); stressChart.update(); }
+
+    // simple escape
+    function escapeHtml(s){ return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  </script>
+</body>
+</html>
